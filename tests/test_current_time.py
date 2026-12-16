@@ -11,12 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "src" / "_01_test" / "current_time.py"
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
 
+sys.path.insert(0, str(ROOT / "tests"))
+from _pps_env import pps_env  # noqa: E402
+
 
 class CurrentTimeTests(unittest.TestCase):
     def test_output_is_vietnam_time_when_host_timezone_is_utc(self) -> None:
         start = datetime.now(VIETNAM)
         env = os.environ.copy()
         env["TZ"] = "UTC"
+        env = pps_env(env)
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
             capture_output=True,

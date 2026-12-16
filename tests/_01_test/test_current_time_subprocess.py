@@ -1,9 +1,11 @@
+import importlib.util
 import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -13,6 +15,9 @@ SCRIPT = ROOT / "src" / "_01_test" / "current_time.py"
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
 TIME_PATTERN = r"\A\d{2}:\d{2}:\d{2}\Z"
 
+sys.path.insert(0, str(ROOT / "tests"))
+from _pps_env import ensure_pps_importable, pps_env  # noqa: E402
+
 
 def _run_script(*, env_overrides=None, cwd=None, argv=None):
     env = os.environ.copy()
@@ -21,6 +26,7 @@ def _run_script(*, env_overrides=None, cwd=None, argv=None):
             env.pop(key, None)
         else:
             env[key] = value
+    env = pps_env(env)
     return subprocess.run(
         argv or [sys.executable, str(SCRIPT)],
         capture_output=True,
@@ -112,6 +118,36 @@ class CurrentTimeSubprocessTests(unittest.TestCase):
         a, b = first.stdout.strip(), second.stdout.strip()
         if start.date() == end.date():
             self.assertLessEqual(a, b)
+
+    def test_main_reports_error_via_pps_logger(self):
+        ensure_pps_importable()
+        spec = importlib.util.spec_from_file_location("ct_live", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        broken = mock.Mock()
+        broken.now.side_effect = RuntimeError("boom")
+        with mock.patch.object(mod, "datetime", broken), mock.patch.object(
+            mod, "logger"
+        ) as fake:
+            with self.assertRaises(SystemExit) as ctx:
+                mod.main()
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertEqual(fake.Logger.call_args.kwargs.get("no_stdout"), False)
+        calls = fake.Logger.return_value.method_calls
+        self.assertEqual(len(calls), 1)
+        self.assertIn("boom", str(calls[0]))
+
+    def test_scripts_fail_without_pps(self):
+        for script in (SCRIPT, ROOT / "src" / "_01_test" / "today_date.py"):
+            with self.subTest(script=script.name):
+                env = os.environ.copy()
+                env.pop("PYTHONPATH", None)
+                result = subprocess.run(
+                    [sys.executable, "-I", "-S", str(script)],
+                    capture_output=True, text=True, env=env, check=False, timeout=30,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("No module named 'pps'", result.stderr)
 
 
 if __name__ == "__main__":

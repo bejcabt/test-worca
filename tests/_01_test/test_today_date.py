@@ -1,4 +1,5 @@
 import contextlib
+import importlib.util
 import io
 import os
 import re
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -17,6 +19,9 @@ CURRENT_TIME_SCRIPT = ROOT / "src" / "_01_test" / "current_time.py"
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
 DATE_PATTERN = r"\A\d{2}-\d{2}-\d{4}\Z"
 
+sys.path.insert(0, str(ROOT / "tests"))
+from _pps_env import ensure_pps_importable, pps_env  # noqa: E402
+
 
 def _run_script(*, env_overrides=None, cwd=None):
     env = os.environ.copy()
@@ -25,6 +30,7 @@ def _run_script(*, env_overrides=None, cwd=None):
             env.pop(key, None)
         else:
             env[key] = value
+    env = pps_env(env)
     return subprocess.run(
         [sys.executable, str(SCRIPT)],
         capture_output=True,
@@ -44,6 +50,7 @@ def _timed_run(**kwargs):
 
 
 def _load():
+    ensure_pps_importable()
     return runpy.run_path(str(SCRIPT), run_name="not_main")
 
 
@@ -105,6 +112,22 @@ class TodayDateInProcessTests(unittest.TestCase):
     def test_timezone_matches_current_time_zone(self):
         self.assertEqual(_load()["TIMEZONE"].key, "Asia/Ho_Chi_Minh")
         self.assertIn("Asia/Ho_Chi_Minh", CURRENT_TIME_SCRIPT.read_text())
+
+    def test_main_reports_error_via_pps_logger(self):
+        ensure_pps_importable()
+        spec = importlib.util.spec_from_file_location("td_live", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with mock.patch.object(
+            mod, "format_today", side_effect=RuntimeError("boom")
+        ), mock.patch.object(mod, "logger") as fake:
+            with self.assertRaises(SystemExit) as ctx:
+                mod.main()
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertEqual(fake.Logger.call_args.kwargs.get("no_stdout"), False)
+        calls = fake.Logger.return_value.method_calls
+        self.assertEqual(len(calls), 1)
+        self.assertIn("boom", str(calls[0]))
 
 
 if __name__ == "__main__":

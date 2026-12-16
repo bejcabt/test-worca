@@ -1,5 +1,8 @@
+import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
+
+from pps._core import logger
 
 TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 DATE_FORMAT = "%d-%m-%Y"
@@ -12,7 +15,11 @@ def format_today(now: datetime) -> str:
 
 
 def main() -> None:
-    print(format_today(datetime.now(TIMEZONE)))
+    try:
+        print(format_today(datetime.now(TIMEZONE)))
+    except Exception as exc:
+        logger.Logger(no_stdout=False, no_log=True).error(str(exc))
+        sys.exit(1)
 
 
 if __name__ == "__main__":

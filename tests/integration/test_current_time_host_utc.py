@@ -7,11 +7,11 @@ import unittest
 from zoneinfo import ZoneInfo
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "src" / "_01_test" / "current_time.py"
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
 
-sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "tests" / "support"))
 from _pps_env import pps_env  # noqa: E402
 
 

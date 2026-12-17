@@ -15,7 +15,7 @@ SCRIPT = ROOT / "src" / "_01_test" / "current_time.py"
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
 TIME_PATTERN = r"\A\d{2}:\d{2}:\d{2}\Z"
 
-sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "tests" / "support"))
 from _pps_env import ensure_pps_importable, pps_env  # noqa: E402
 
 

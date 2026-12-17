@@ -1,6 +1,24 @@
 test
 hello world!
 
+## Usage
+
+Requires Python 3.9 or later. Run the CLI from this repository:
+
+```sh
+python3 todo.py add "Buy milk"
+python3 todo.py list
+python3 todo.py complete 1
+python3 todo.py delete 1
+```
+
+Todo data is stored in `~/.todo-cli.json` by default. Set `TODO_CLI_DATA` to
+use a different JSON file:
+
+```sh
+TODO_CLI_DATA=./todos.json python3 todo.py list
+```
+
 ## Participants
 
 This snapshot lists the repository owner, GitHub code contributors, and authors of repository issues and pull requests. It excludes commenters and reviewers and is not automatically refreshed.
